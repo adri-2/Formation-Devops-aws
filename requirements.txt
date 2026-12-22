@@ -2,4 +2,4 @@ Django==5.2
 djangorestframework==3.17.1
 pytest
 pytest-django
-
+pytest-cov
