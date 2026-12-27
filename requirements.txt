@@ -3,3 +3,5 @@ djangorestframework==3.17.1
 pytest
 pytest-django
 pytest-cov
+gunicorn
+psycopg[binary]
