@@ -3,12 +3,15 @@ services:
     image: postgres:16
     container_name: django-db
     restart: unless-stopped
+
     environment:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
+
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}" ]
       interval: 5s
@@ -19,14 +22,41 @@ services:
     build: .
     container_name: django-web
     restart: unless-stopped
+
     command: gunicorn core.wsgi:application --bind 0.0.0.0:8000
-    ports:
-      - "8000:8000"
+
+    expose:
+      - "8000"
+
     env_file:
       - .env
+
     depends_on:
       db:
         condition: service_healthy
 
+    networks:
+      - default
+      - proxy
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+
+      # Domaine
+      - "traefik.http.routers.django.rule=Host(`app.adrien-dev.tech`)"
+
+      # HTTPS
+      - "traefik.http.routers.django.entrypoints=websecure"
+      - "traefik.http.routers.django.tls=true"
+      - "traefik.http.routers.django.tls.certresolver=le"
+
+      # Port interne de Django
+      - "traefik.http.services.django.loadbalancer.server.port=8000"
+
 volumes:
   postgres_data:
+
+networks:
+  proxy:
+    external: true
