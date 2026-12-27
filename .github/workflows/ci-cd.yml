@@ -86,6 +86,7 @@ jobs:
           target: "/opt/test-app-ci"
           overwrite: true
           rm: false
+          exclude: ".git/**,.github/**,.env,venv/**,.venv/**,__pycache__/**"
 
       - name: Deploy application
         uses: appleboy/ssh-action@v1
