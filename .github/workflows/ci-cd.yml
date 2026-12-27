@@ -82,11 +82,11 @@ jobs:
           host: ${{ secrets.EC2_IP }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.SSH_PRIVE_KEY }}
-          source: "."
+          source: "./*,!.git*,!.github*,!.env,!venv*,!.venv*,!__pycache__*"
           target: "/opt/test-app-ci"
           overwrite: true
           rm: false
-          exclude: ".git/**,.github/**,.env,venv/**,.venv/**,__pycache__/**"
+          # exclude: ".git/**,.github/**,.env,venv/**,.venv/**,__pycache__/**"
 
       - name: Deploy application
         uses: appleboy/ssh-action@v1
