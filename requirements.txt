@@ -5,3 +5,4 @@ pytest-django
 pytest-cov
 gunicorn
 psycopg[binary]
+whitenoise>=6.8,<7
