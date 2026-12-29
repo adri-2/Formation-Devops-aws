@@ -19,7 +19,7 @@ services:
       retries: 5
 
   web:
-    build: .
+    image: ghcr.io/adri-2/formation-devops-aws:${IMAGE_TAG}
     container_name: django-web
     restart: unless-stopped
 
@@ -42,16 +42,10 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
-
-      # Domaine
       - "traefik.http.routers.django.rule=Host(`app.adrien-dev.tech`)"
-
-      # HTTPS
       - "traefik.http.routers.django.entrypoints=websecure"
       - "traefik.http.routers.django.tls=true"
       - "traefik.http.routers.django.tls.certresolver=le"
-
-      # Port interne de Django
       - "traefik.http.services.django.loadbalancer.server.port=8000"
 
 volumes:

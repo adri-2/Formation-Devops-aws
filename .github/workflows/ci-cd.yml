@@ -4,16 +4,20 @@ on:
   push:
     branches:
       - develop
+    tags:
+      - "v*"
 
   pull_request:
     branches:
       - develop
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
-  # =========================
-  # CI: Tests Django
-  # =========================
-  build:
+  # 1. Tests Django
+  test:
     runs-on: ubuntu-latest
 
     services:
@@ -44,7 +48,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+          key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}
           restore-keys: |
             ${{ runner.os }}-pip-
 
@@ -60,45 +64,68 @@ jobs:
           DB_PASSWORD: test_password
           DB_HOST: 127.0.0.1
           DB_PORT: 5432
-        run: |
-          python manage.py test
+        run: python manage.py test
 
-  # =========================
-  # CD: Deploy to EC2
-  # =========================
-  deploy:
+  # 2. Build et publication de l'image GHCR
+  publish:
     runs-on: ubuntu-latest
-    needs: build
+    needs: test
 
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: startsWith(github.ref, 'refs/tags/v')
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Copy project to EC2
-        uses: appleboy/scp-action@v1
+      - name: Login to GHCR
+        uses: docker/login-action@v3
         with:
-          host: ${{ secrets.EC2_IP }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.SSH_PRIVE_KEY }}
-          source: "./*,!.git*,!.github*,!.env,!venv*,!.venv*,!__pycache__*"
-          target: "/opt/test-app-ci"
-          overwrite: true
-          rm: false
-          # exclude: ".git/**,.github/**,.env,venv/**,.venv/**,__pycache__/**"
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Deploy application
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./dockerfile
+          push: true
+          tags: |
+            ghcr.io/adri-2/formation-devops-aws:${{ github.ref_name }}
+
+  # 3. Déploiement de la version sur EC2
+  deploy:
+    runs-on: ubuntu-latest
+    needs: publish
+
+    steps:
+      - name: Deploy to EC2
         uses: appleboy/ssh-action@v1
+        env:
+          IMAGE_TAG: ${{ github.ref_name }}
+          GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
+          GHCR_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
         with:
           host: ${{ secrets.EC2_IP }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.SSH_PRIVE_KEY }}
+          envs: IMAGE_TAG,GHCR_USERNAME,GHCR_TOKEN
           script: |
+            set -e
+
             cd /opt/test-app-ci
 
-            docker compose up -d --build
+            echo "$GHCR_TOKEN" | docker login ghcr.io \
+              -u "$GHCR_USERNAME" \
+              --password-stdin
 
-            docker image prune -f
+            export IMAGE_TAG
+
+            echo "Deploying version: $IMAGE_TAG"
+
+            docker compose pull web
+            docker compose up -d --no-build web
 
             docker compose ps
+
+            docker logout ghcr.io
