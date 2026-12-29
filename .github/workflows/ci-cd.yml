@@ -94,12 +94,26 @@ jobs:
             ghcr.io/adri-2/formation-devops-aws:${{ github.ref_name }}
 
   # 3. Déploiement de la version sur EC2
+
   deploy:
     runs-on: ubuntu-latest
     needs: publish
 
     steps:
-      - name: Deploy to EC2
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Copy deployment configuration to EC2
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.EC2_IP }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.SSH_PRIVE_KEY }}
+          source: "docker-compose.yml,entrypoint.sh"
+          target: "/opt/test-app-ci"
+          overwrite: true
+
+      - name: Deploy version on EC2
         uses: appleboy/ssh-action@v1
         env:
           IMAGE_TAG: ${{ github.ref_name }}
@@ -119,13 +133,10 @@ jobs:
               -u "$GHCR_USERNAME" \
               --password-stdin
 
-            export IMAGE_TAG
-
             echo "Deploying version: $IMAGE_TAG"
 
-            docker compose pull web
-            docker compose up -d --no-build web
+            IMAGE_TAG="$IMAGE_TAG" docker compose pull web
+            IMAGE_TAG="$IMAGE_TAG" docker compose up -d --no-build web
 
             docker compose ps
-
             docker logout ghcr.io
