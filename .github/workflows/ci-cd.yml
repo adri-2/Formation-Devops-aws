@@ -64,6 +64,7 @@ jobs:
           DB_PASSWORD: test_password
           DB_HOST: 127.0.0.1
           DB_PORT: 5432
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
         run: python manage.py test
 
   # 2. Build et publication de l'image GHCR
